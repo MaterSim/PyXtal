@@ -693,6 +693,11 @@ class Group:
 
         return dof
 
+    def _get_general_ops(self):
+        if hasattr(self, "Wyckoff_positions") and len(self.Wyckoff_positions) > 0:
+            return self.Wyckoff_positions[0].ops
+        return get_wyckoffs(self.number, dim=self.dim)[0]
+
     def is_valid_hkl(self, h, k, l):
         """
         Check if the given (h, k, l) is allowed by the space group symmetry.
@@ -705,9 +710,14 @@ class Group:
         Returns:
             bool: True if (h, k, l) is allowed, False otherwise
         """
-        # Check if the (h, k, l) is allowed by the space group symmetry
-        # This is a placeholder implementation and should be replaced with the actual symmetry check
-        return is_hkl_allowed(h, k, l, self.number)
+        vec = np.array([h, k, l], dtype=int)
+        for op in self._get_general_ops():
+            rot = np.rint(op.rotation_matrix).astype(int)
+            if np.array_equal(vec @ rot, vec):
+                dot = float(vec @ op.translation_vector)
+                if abs(dot - round(dot)) > 1e-6:
+                    return False
+        return True
 
     def get_reflection_conditions(self):
         """
@@ -773,91 +783,70 @@ class Group:
         This function considers the extinction conditions to limit the hkls.
 
         Args:
-            max_h: maximum absolute value for h, k, l
+            h_max: maximum absolute value for h
+            k_max: maximum absolute value for k (defaults to h_max)
+            l_max: maximum absolute value for l (defaults to h_max)
+            max_square: maximum h^2 + k^2 + l^2
         """
-        if k_max is None: k_max = h_max
-        if l_max is None: l_max = h_max
+        if k_max is None:
+            k_max = h_max
+        if l_max is None:
+            l_max = h_max
 
-        if self.number > 194:  # cubic
-            base_signs = [(1, 1, 1)]
-        elif self.number >= 143:  # hexagonal/trigonal
-            base_signs = [(1, 1, 1), (1, -1, 1)]
-        elif self.number >= 16:  # orthorhombic
-            base_signs = [(1, 1, 1)]
-        elif self.number >= 3:  # 2/m
-            base_signs = [(1, 1, 1), (1, 1, -1)]
-        #elif self.number >= 6:  # m
-        #    base_signs = [(1, 1, 1), (1, 1, -1), (-1, 1, 1), (-1, 1, -1)]
-        #elif self.number >= 3:  # 2
-        #    base_signs = [(1, 1, 1), (1, -1, 1), (-1, 1, 1), (1, -1, -1)]
-        #elif self.number >= 2:  # -1
-        #    base_signs = [(1, 1, 1), (1, 1, -1), (1, -1, 1), (-1, 1, 1)]
-        else:  # 1
-            base_signs = [(1, 1, 1), (1, 1, -1), (1, -1, 1), (-1, 1, 1),
-                          (1, -1, -1), (-1, 1, -1), (-1, -1, 1), (-1, -1, -1)]
-        # Generate all possible hkls and filter by extinction rules
-        possible_hkls = []
-        canonical_seen = set()  # Track canonical forms to avoid duplicates
-        symmetry_seen = set()  # Track symmetry-equivalent hkls
+        ops = self._get_general_ops()
+        rotations = np.array([np.rint(op.rotation_matrix).astype(int) for op in ops], dtype=int)
+        translations = np.array([op.translation_vector for op in ops], dtype=float)
 
-        # Build reciprocal-space rotation operators from the general Wyckoff position
-        reciprocal_ops = []
+        # Unique Laue rotation matrices acting on row vector h -> h @ R (including Friedel inversion)
+        laue_rots = []
         op_seen = set()
-        if len(self.wyckoffs) > 0 and len(self.wyckoffs[0]) > 0:
-            for op in self.wyckoffs[0]:
-                try:
-                    matrix = np.rint(np.linalg.inv(op.rotation_matrix).T).astype(int)
-                except np.linalg.LinAlgError:
-                    continue
-                key = tuple(matrix.flatten().tolist())
+        for rot in rotations:
+            for sign in (1, -1):
+                mat = sign * rot
+                key = mat.tobytes()
                 if key not in op_seen:
                     op_seen.add(key)
-                    reciprocal_ops.append(matrix)
-        if len(reciprocal_ops) == 0:
-            reciprocal_ops = [np.eye(3, dtype=int)]
+                    laue_rots.append(mat)
+        laue_rots = np.array(laue_rots, dtype=int)
 
-        def get_symmetry_key(hkl):
-            vec = np.array(hkl, dtype=int)
-            orbit = [tuple((matrix @ vec).tolist()) for matrix in reciprocal_ops]
-            return max(orbit)
+        # Scan the half-space h >= 0 (covers all reflections up to Friedel inversion)
+        hs = np.arange(0, h_max + 1, dtype=int)
+        ks = np.arange(-k_max, k_max + 1, dtype=int)
+        ls = np.arange(-l_max, l_max + 1, dtype=int)
+        grid = np.stack(np.meshgrid(hs, ks, ls, indexing="ij"), axis=-1).reshape(-1, 3)
+        sq = np.sum(grid * grid, axis=1)
+        mask = (sq > 0) & (sq <= max_square)
+        h0 = grid[:, 0] == 0
+        mask &= (~h0) | (grid[:, 1] > 0) | ((grid[:, 1] == 0) & (grid[:, 2] > 0))
+        candidates = grid[mask]
+        if len(candidates) == 0:
+            return []
 
-        for h in range(0, h_max + 1):
-            # add permutation
-            k_min = 0 #if self.number > 3 else h
-            for k in range(k_min, k_max + 1):
-                # add additional
-                l_min = 0 #if self.number > 15 else h
-                for l in range(l_min, l_max + 1):
-                    if h == 0 and k == 0 and l == 0:  # Exclude (0,0,0)
-                        continue
-                    if h*h + k*k + l*l > max_square:
-                        continue
+        # Order by ascending h^2+k^2+l^2, preferring fewer negative indices
+        neg_count = np.sum(candidates < 0, axis=1)
+        order = np.lexsort((candidates[:, 2], candidates[:, 1], candidates[:, 0], neg_count, sq[mask]))
+        candidates = candidates[order]
 
-                    canonical = get_canonical_hkl(h, k, l, self.number)
-                    if canonical in canonical_seen: continue
+        # Filter systematic absences: h is absent when some (R, t) gives h @ R == h and h @ t not integer
+        rotated = np.einsum("ni,mij->nmj", candidates, rotations)
+        fixed = np.all(rotated == candidates[:, None, :], axis=2)
+        dots = candidates @ translations.T
+        non_int = np.abs(dots - np.rint(dots)) > 1e-6
+        candidates = candidates[~np.any(fixed & non_int, axis=1)]
+        if len(candidates) == 0:
+            return []
 
-                    if h*h + k*k + l*l > 0:  # exclude (0,0,0)
-                        # Add all permutations and sign variations
-                        valid_hkls = []
-                        for signs in base_signs:
-                            if 2 < self.number < 16 and h == 0 and signs[2]==-1: continue
-                            sh, sk, sl = signs[0]*h, signs[1]*k, signs[2]*l
-                            if is_hkl_allowed(sh, sk, sl, self.number):
-                                if (sh, sk, sl) not in valid_hkls:
-                                    valid_hkls.append((sh, sk, sl))
-                                    #print('AAAAAAAAAAAAAAAAAAA', h, k, l, sh, sk, sl)
-                    if valid_hkls:
-                        canonical_seen.add(canonical)
-                        for hkl in valid_hkls:
-                            symmetry_key = get_symmetry_key(hkl)
-                            if symmetry_key not in symmetry_seen:
-                                symmetry_seen.add(symmetry_key)
-                                possible_hkls.append(hkl)
+        # Deduplicate by Laue symmetry orbit
+        orbits = np.einsum("ni,lij->nlj", candidates, laue_rots)
+        possible_hkls = []
+        symmetry_seen = set()
+        for idx, hkl in enumerate(candidates):
+            key = max(map(tuple, orbits[idx].tolist()))
+            if key not in symmetry_seen:
+                symmetry_seen.add(key)
+                possible_hkls.append((int(hkl[0]), int(hkl[1]), int(hkl[2])))
 
-        # Sort by h²+k²+l² in ascending order
-        possible_hkls.sort(key=lambda hkl: hkl[0]**2 + hkl[1]**2 + hkl[2]**2)
-
-        return possible_hkls  # remove duplicates
+        return possible_hkls
 
     def generate_hkl_guesses(self, h_max=2, k_max=None, l_max=None, max_square=12,
                              total_square=100, max_size=2000000, reduce=True,

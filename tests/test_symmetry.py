@@ -1,7 +1,10 @@
 # python -m unittest pyxtal/test_all.py
 import importlib.util
+import itertools
 import os
 import unittest
+
+import numpy as np
 
 from pyxtal.lattice import Lattice
 from pyxtal.symmetry import Group, Wyckoff_position, get_canonical_hkl, get_canonical_hkl_series
@@ -165,6 +168,68 @@ class TestSymmetry(unittest.TestCase):
                 wp = g[i]
                 wp.get_site_symmetry()
                 assert wp.site_symm == d[i]
+
+    def test_is_valid_hkl_matches_symops(self):
+        cases = [
+            (14, 1, 0, 1, False),
+            (14, 1, 0, -1, False),
+            (14, 1, 0, 2, True),
+            (109, 1, 1, 0, False),
+            (113, 0, 0, 1, True),
+            (138, 1, 1, 1, True),
+            (167, 0, -1, 1, False),
+            (194, 1, 1, 1, False),
+            (223, 1, 2, 2, False),
+        ]
+        for spg, h, k, l, expected in cases:
+            assert Group(spg).is_valid_hkl(h, k, l) == expected
+
+        # Non-standard Hall setting P21/n (82): h0l has h + l = 2n
+        assert Group(81, use_hall=True).is_valid_hkl(1, 0, 1) is False
+        assert Group(82, use_hall=True).is_valid_hkl(1, 0, 1) is True
+
+    def test_generate_possible_hkls_all_space_groups(self):
+        probe_hkls = [
+            hkl
+            for hkl in itertools.product(range(-3, 4), repeat=3)
+            if any(hkl) and sum(x * x for x in hkl) <= 9
+        ]
+        for number in range(1, 231):
+            group = Group(number)
+            ops = group.Wyckoff_positions[0].ops
+            rots = [np.rint(op.rotation_matrix).astype(int) for op in ops]
+            trans = [op.translation_vector for op in ops]
+
+            def is_absent(h):
+                vec = np.array(h, dtype=int)
+                for rot, tran in zip(rots, trans):
+                    if np.array_equal(vec @ rot, vec):
+                        phase = (vec @ tran) % 1
+                        if min(phase, 1 - phase) > 1e-6:
+                            return True
+                return False
+
+            def laue_family(h):
+                vec = np.array(h, dtype=int)
+                return {
+                    tuple(int(x) for x in s * (vec @ rot))
+                    for rot in rots
+                    for s in (1, -1)
+                }
+
+            listed_list = group.generate_possible_hkls(h_max=3, max_square=27)
+            listed = set(listed_list)
+            assert all(not is_absent(hkl) for hkl in listed), f"SG {number} listed absent reflection"
+
+            seen_families = set()
+            for hkl in listed_list:
+                key = max(laue_family(hkl))
+                assert key not in seen_families, f"SG {number} duplicated Laue family {key}"
+                seen_families.add(key)
+
+            for hkl in probe_hkls:
+                if not is_absent(hkl):
+                    assert laue_family(hkl) & listed, f"SG {number} dropped family of {hkl}"
 
 
 if __name__ == "__main__":
