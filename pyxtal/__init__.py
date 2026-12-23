@@ -3137,7 +3137,6 @@ class pyxtal:
         numIons = []
         new_species = []
         sites = []
-        count = 0
         for site in self.atom_sites:
             sp = site.specie
             if sp not in species:
@@ -3149,12 +3148,12 @@ class pyxtal:
                 else:
                     new_species.append(sp)
                     numIons.append(num)
-            count += num
         struc = self.copy()
         struc.atom_sites = sites
         struc.numIons = numIons
         struc.species = new_species
         struc.resort()
+        struc._get_formula()
         return struc
 
     def substitute_linear(self, dicts):
