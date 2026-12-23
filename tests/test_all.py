@@ -152,6 +152,24 @@ class TestLoad(unittest.TestCase):
         pmg_s2 = s2.to_pymatgen()
         assert sm.StructureMatcher().fit(pmg_s1, pmg_s2)
 
+    def test_low_dimension(self):
+        # monoclinic layer and rod groups whose unique axis is not b
+        for dim, group, species, num, molecular in [
+            (2, 18, ["C"], [4], False),
+            (1, 6, ["C"], [2], False),
+            (2, 6, ["H2O"], [4], True),
+        ]:
+            s1 = pyxtal(molecular=molecular)
+            s1.from_random(dim, group, species, num, random_state=3)
+            s2 = pyxtal()
+            s2.load_dict(s1.save_dict())
+            assert np.allclose(s2.lattice.matrix, s1.lattice.matrix)
+            atoms1 = s1.to_ase(resort=False, add_vaccum=False)
+            atoms2 = s2.to_ase(resort=False, add_vaccum=False)
+            assert np.allclose(atoms2.positions, atoms1.positions, atol=1e-4)
+            if molecular:
+                assert np.allclose(s2.mol_sites[0].lattice.matrix, s1.mol_sites[0].lattice.matrix)
+
 
 class TestPartial(unittest.TestCase):
     def test_Al2SiO5(self):
