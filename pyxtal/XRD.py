@@ -1068,15 +1068,12 @@ def mod_pseudo_voigt(x, fwhm, A, eta_h, eta_l, N):
     """
 
     tmp = np.zeros(N)
+    A0, eta_h0, eta_l0 = A, eta_h, eta_l
     for xi, dx in enumerate(x):
         if dx < 0:
-            A = A
-            eta_l = eta_l
-            eta_h = eta_h
+            A, eta_h, eta_l = A0, eta_h0, eta_l0
         else:
-            A = 1 / A
-            eta_l = eta_h
-            eta_h = eta_l
+            A, eta_h, eta_l = 1 / A0, eta_l0, eta_h0
 
         tmp[xi] = (
             ((1 + A) * (eta_h + np.sqrt(np.pi * np.log(2)) * (1 - eta_h)))
