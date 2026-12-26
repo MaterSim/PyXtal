@@ -188,6 +188,13 @@ class TestDistanceTolerance(unittest.TestCase):
                          for a, b in zip(first, second)])
         return float(np.min(dist / tols))
 
+    def test_vdw_radii_from_palladium_to_antimony(self):
+        # Bondi (1964) for Pd, Ag, Cd; Mantina et al. (2009), Table 12, for In, Sn, Sb
+        tm = Tol_matrix(prototype="vdW")
+        radii = {"Pd": 1.63, "Ag": 1.72, "Cd": 1.58, "In": 1.93, "Sn": 2.17, "Sb": 2.06}
+        for specie, radius in radii.items():
+            assert abs(tm.get_tol(specie, specie) - 2 * radius) < 1e-6
+
     def test_check_wp_rejects_a_contact_below_the_pair_tolerance(self):
         # Cs-O has to clear 2.04 A, O-O only 0.91 A. A Cs-O contact of 1.5 A
         # sits between the two: legal under O's like-like tolerance, illegal

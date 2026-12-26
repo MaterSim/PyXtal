@@ -16,6 +16,9 @@ class Element:
 
         # list with atomic number z, short name, full name, valence,
         # mass, valence electrons, covalent radius, vdW radius, metallic radius
+        # vdW radii of Pd, Ag, Cd: Bondi, J. Phys. Chem. 68, 441 (1964); In, Sn, Sb: Table 12 of
+        # Mantina et al., J. Phys. Chem. A 113, 5806 (2009), https://doi.org/10.1021/jp8111556;
+        # Rh: Batsanov, as listed in Table 1 of https://doi.org/10.1039/C3DT50599E
         self.elements_list = [
             (1, "H", "Hydrogen", 1.008, 1.0, 1, 0.31, 1.20, None),
             (2, "He", "Helium", 4.0026, 0.5, 2, 0.28, 1.40, None),
@@ -61,12 +64,12 @@ class Element:
             (42, "Mo", "Molybdenum", 95.95, 4.0, 6, 1.54, 2.00, 1.39),
             (43, "Tc", "Technetium", 98.0, 4.0, 5, 1.47, 2.00, 1.36),
             (44, "Ru", "Ruthenium", 101.07, 4.0, 3, 1.46, 2.00, 1.34),
-            (45, "Rh", "Rhodium", 102.91, 4.0, 3, 1.42, 1.63, 1.34),
-            (46, "Pd", "Palladium", 106.42, 4.0, 3, 1.39, 1.72, 1.37),
-            (47, "Ag", "Silver", 107.87, 1.0, 2, 1.45, 1.58, 1.44),
-            (48, "Cd", "Cadmium", 112.41, 2.0, 2, 1.44, 1.93, 1.51),
-            (49, "In", "Indium", 114.82, 3.0, 3, 1.42, 2.17, 1.67),
-            (50, "Sn", "Tin", 118.71, 4.0, 4, 1.39, 2.06, None),
+            (45, "Rh", "Rhodium", 102.91, 4.0, 3, 1.42, 2.00, 1.34),
+            (46, "Pd", "Palladium", 106.42, 4.0, 3, 1.39, 1.63, 1.37),
+            (47, "Ag", "Silver", 107.87, 1.0, 2, 1.45, 1.72, 1.44),
+            (48, "Cd", "Cadmium", 112.41, 2.0, 2, 1.44, 1.58, 1.51),
+            (49, "In", "Indium", 114.82, 3.0, 3, 1.42, 1.93, 1.67),
+            (50, "Sn", "Tin", 118.71, 4.0, 4, 1.39, 2.17, None),
             (51, "Sb", "Antimony", 121.76, 3.0, 5, 1.39, 2.06, None),
             (52, "Te", "Tellurium", 127.60, 2.0, 6, 1.38, 2.06, None),
             (53, "I", "Iodine", 126.90, 1.0, 7, 1.39, 1.98, None),
