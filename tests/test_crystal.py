@@ -228,6 +228,16 @@ class TestDistanceTolerance(unittest.TestCase):
                     f"of the tolerance it was generated under"
                 )
 
+    def test_remove_species(self):
+        struc = pyxtal()
+        struc.from_prototype("rocksalt")
+        for removed, kept in (("Na", "Cl"), ("Cl", "Na")):
+            new = struc.remove_species([removed])
+            assert new.formula == f"{kept}4"
+            assert new.species == [kept]
+            assert list(new.numIons) == [4]
+            assert struc.formula == "Na4Cl4"
+
 
 class TestAtomic2D(unittest.TestCase):
     def test_single_specie(self):
