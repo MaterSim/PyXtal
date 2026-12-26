@@ -64,7 +64,7 @@ plotly==5.22.0
     # via pymatgen
 pybtex==0.24.0
     # via pymatgen
-pymatgen==2024.6.10
+pymatgen==2025.10.7
     # via pyxtal (setup.py)
 pyparsing==3.1.2
     # via matplotlib
