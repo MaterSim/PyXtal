@@ -5,10 +5,12 @@ import unittest
 
 import numpy as np
 import pymatgen.analysis.structure_matcher as sm
+import pytest
 from pymatgen.core.structure import Molecule
 from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 
 from pyxtal import pyxtal
+from pyxtal.database.collection import Collection
 from pyxtal.lattice import Lattice
 from pyxtal.molecule import Orientation, pyxtal_molecule
 from pyxtal.symmetry import Group, Wyckoff_position
@@ -152,6 +154,25 @@ class TestMolecule(unittest.TestCase):
         assert len(m.get_orientations_in_wp(g[0])) == 1
         assert len(m.get_orientations_in_wp(g[1])) == 1
         assert len(m.get_orientations_in_wp(g[2])) == 1
+
+    def test_collection_unknown_lookup_after_hit(self):
+        h2o = pyxtal_molecule("H2O")
+        assert h2o.mol.formula == "H2 O1"
+        with pytest.raises(NameError):
+            pyxtal_molecule("Fe")
+
+        mol_coll = Collection("molecules")
+        assert mol_coll["H2O"].formula == "H2 O1"
+        with pytest.raises(NameError):
+            _ = mol_coll["Fe"]
+        assert mol_coll["CH4"].formula == "H4 C1"
+
+        cluster_coll = Collection("clusters")
+        assert cluster_coll["3"]["name"] == 3
+        with pytest.raises(NameError):
+            _ = cluster_coll["999999"]
+        with pytest.raises(NameError):
+            _ = cluster_coll["invalid"]
 
 
 class TestMolecular(unittest.TestCase):
