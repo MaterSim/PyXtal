@@ -1663,7 +1663,7 @@ class pyxtal:
         """
         self.group = Group(dict0["group"], dict0["dim"])
         self.lattice = Lattice.from_matrix(
-            dict0["lattice"], ltype=self.group.lattice_type)
+            dict0["lattice"], ltype=self.group.lattice_type, reset=False)
         self.molecular = dict0["molecular"]
         self.factor = dict0["factor"]
         self.source = dict0["source"]

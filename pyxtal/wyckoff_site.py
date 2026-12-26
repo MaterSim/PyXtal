@@ -870,7 +870,7 @@ class mol_site:
         orientation = Orientation.load_dict(dicts["orientation"])
         wp = Wyckoff_position.load_dict(dicts["wp"])
         lattice = Lattice.from_matrix(
-            dicts["lattice"], ltype=dicts["lattice_type"])
+            dicts["lattice"], ltype=dicts["lattice_type"], reset=False)
         stype = dicts["stype"]
         return cls(mol, position, orientation, wp, lattice, stype)
 
