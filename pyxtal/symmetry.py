@@ -2103,6 +2103,9 @@ class Wyckoff_position:
         elif dim == 1:
             PBC = [0, 0, 1]
             directions = None
+        elif dim == 0:
+            PBC = [0, 0, 0]
+            directions = None
 
         if wyckoffs is None:
             wyckoffs = get_wyckoffs(number, dim=dim)

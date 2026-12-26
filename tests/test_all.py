@@ -134,6 +134,16 @@ class TestSubgroup(unittest.TestCase):
 
 
 class TestLoad(unittest.TestCase):
+    def test_cluster(self):
+        s1 = pyxtal()
+        s1.from_random(0, 4, ["C"], [4], random_state=1)
+        s2 = pyxtal()
+        s2.load_dict(s1.save_dict())
+        assert s2.atom_sites[0].wp.PBC == [0, 0, 0]
+        atoms1 = s1.to_ase(resort=False, add_vaccum=False)
+        atoms2 = s2.to_ase(resort=False, add_vaccum=False)
+        assert np.allclose(atoms2.positions, atoms1.positions)
+
     def test_atomic(self):
         s1 = pyxtal()
         s1.from_random(3, 36, ["C", "Si"], [4, 8])
