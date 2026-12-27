@@ -1,7 +1,21 @@
 from __future__ import division
 import numpy as np
-from scipy.special import sph_harm, spherical_in
 from ase.neighborlist import NeighborList
+from scipy.special import spherical_in
+
+try:
+    from scipy.special import sph_harm_y as _sph_harm_y
+
+    def sph_harm(m, n, theta, phi):
+        # Legacy signature: m=order, n=degree, theta=azimuthal, phi=polar
+        # sph_harm_y signature: (n=degree, m=order, theta=polar, phi=azimuthal)
+        m_arr = np.asarray(m)
+        n_arr = np.asarray(n)
+        theta_arr = np.asarray(theta)
+        phi_arr = np.asarray(phi)
+        return _sph_harm_y(n_arr, m_arr, phi_arr, theta_arr)
+except ImportError:
+    from scipy.special import sph_harm  # SciPy < 1.17 fallback
 
 
 class SO3:
