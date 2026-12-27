@@ -51,34 +51,40 @@ class Collection:
     def __getitem__(self, name):
         self._read(name)
         if len(self._data) == 0:
-            names = ""
-            for dct in self.content:
-                names += dct["name"] + ", "
-            msg = name + " is not supported\n"
-            msg += "Available molecules are:\n"
+            names = ", ".join(str(dct["name"]) for dct in self.content)
+            msg = f"{name} is not supported\n"
+            msg += f"Available {self.name} are:\n"
             msg += names
             raise NameError(msg)
-        else:
-            return self._data
+        return self._data
 
     def __iter__(self):
         for dct in self.content:
             yield dct["name"]
 
     def _read(self, name):
+        self._data = {}
         if self.name == "molecules":
             """
             read the data by name and convert it to pymatgen format
             """
+            if not isinstance(name, str):
+                return
             for dct in self.content:
                 if dct["name"].lower() == name.lower():
                     pos = dct["xyz"]
                     symbols = dct["elements"]
                     self._data = Molecule(symbols, pos)
+                    break
         elif self.name == "clusters":
+            try:
+                target = int(name)
+            except (TypeError, ValueError):
+                return
             for dct in self.content:
-                if dct["name"] == int(name):
+                if dct["name"] == target:
                     self._data = dct
+                    break
 
     def show_names(self):
         names = []
