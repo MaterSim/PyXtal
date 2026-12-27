@@ -1,6 +1,6 @@
 pyxtal>=1.0.0
 spglib>=1.10.4
-pymatgen>=2025.10.7
+pymatgen>=2026.3.23
 pandas>=2.0.2
 networkx>=2.3
 scipy>=1.7.3
