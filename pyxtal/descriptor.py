@@ -5,8 +5,15 @@ Module for crystal packing descriptor from energy decomposition
 import numpy as np
 from scipy.optimize import minimize
 from scipy.spatial.transform import Rotation
-from scipy.special import sph_harm
 from scipy.stats import qmc
+
+try:
+    from scipy.special import sph_harm_y
+except ImportError:  # SciPy < 1.15
+    from scipy.special import sph_harm
+
+    def sph_harm_y(n, m, theta, phi):
+        return sph_harm(m, n, phi, theta)
 
 
 def _qlm(dists, l=4):
@@ -49,7 +56,7 @@ def _qlm(dists, l=4):
             else:
                 phi = 0.0
 
-            q[i] += sph_harm(m, l, phi, theta)
+            q[i] += sph_harm_y(l, m, theta, phi)
     # normalize by number of neighbors
     return q / neighbors_count
 
@@ -326,8 +333,6 @@ def get_alignment(pts, degrees=True):
 
 
 class spherical_image:
-    import pyshtools as pysh
-
     """
     A class to handle the crystal packing descriptor from spherical image
 
@@ -341,6 +346,8 @@ class spherical_image:
     """
 
     def __init__(self, xtal, model="molecule", max_d=10, factor=2.2, lmax=13, sigma=0.1, N=10000):
+        import pyshtools as pysh
+
         for i in range(len(xtal.mol_sites)):
             try:
                 numbers = xtal.mol_sites[i].molecule.mol.atomic_numbers
@@ -567,10 +574,10 @@ class orientation_order:
             _, neighs, comps, _, engs = self.xtal.get_neighboring_molecules(i)
             xyz, _ = site._get_coords_and_species(absolute=True, first=True)
             center = site.molecule.get_center(xyz)
-            coords = np.zeros([len(neighs), 3])
             # print(len(neighs))
             if len(neighs) > self.max_CN:
                 neighs = neighs[: self.max_CN]
+            coords = np.zeros([len(neighs), 3])
             for _i, xyz in enumerate(neighs):
                 coords[_i, :] = self.xtal.molecules[comps[_i]].get_center(xyz) - center
             pts.append(coords)
