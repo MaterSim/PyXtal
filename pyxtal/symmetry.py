@@ -3073,46 +3073,31 @@ class Wyckoff_position:
         Returns:
             a transformed 3-vector (numpy array)
         """
-        if cell is None:
-            cell = np.eye(3)
-
-        # Must be different for hexcell
+        cell = np.eye(3) if cell is None else np.asarray(cell, dtype=float)
         if PBC is None:
             PBC = [1, 1, 1]
-        op = self.get_euclidean_generator(
-            cell, id) if self.euclidean else self.ops[id]
+        op = self.ops[id]
 
         rot = op.rotation_matrix
-        trans = op.translation_vector
+        trans = op.translation_vector.copy()
         point = np.array(point, dtype=float)
+        proj = rot @ np.linalg.pinv(cell.T @ rot) @ cell.T
 
-        def project_single(point, rot, trans):
-            # move the point in the opposite direction of the translation
-            point -= trans
-            new_vector = np.zeros(3)
-            # Loop over basis vectors of the symmetry element
-            for basis_vector in rot.T:
-                # b = np.linalg.norm(basis_vector)
-                # a faster version?
-                b = np.sqrt(basis_vector.dot(basis_vector))
-                # if not np.isclose(b, 0):
-                if b > 1e-3:
-                    new_vector += basis_vector * \
-                        (np.dot(point, basis_vector) / (b**2))
-            new_vector += trans
-            return new_vector
+        def project_single(target, shift):
+            return shift + proj @ (target - shift)
 
         if PBC == [0, 0, 0]:
-            return project_single(point, rot, trans)
+            return project_single(point, trans)
         else:
-            pt = filtered_coords(point)
+            pt = filtered_coords(point.copy(), PBC=PBC)
+            trans = filtered_coords(trans, PBC=PBC)
             m = create_matrix(PBC=PBC)
             new_vectors = []
             distances = []
             for v in m:
-                new_vector = project_single(pt, rot, trans + v)
+                new_vector = project_single(pt, trans + v)
                 new_vectors.append(new_vector)
-                tmp = (new_vector - point).dot(cell)
+                tmp = (new_vector - pt).dot(cell)
                 distances.append(np.linalg.norm(tmp))
             i = np.argmin(distances)
             return filtered_coords(new_vectors[i], PBC=PBC)
