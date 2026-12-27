@@ -85,7 +85,7 @@ setup(
     cmdclass={
         'install': CustomInstallCommand,
     },
-    python_requires=">=3.9",
+    python_requires=">=3.11",
     license="MIT",
 )
 
