@@ -98,6 +98,21 @@ class TestAtomic3D(unittest.TestCase):
             pmg_struc = struc.to_pymatgen()
             assert sm.StructureMatcher().fit(pmg_struc, pmg1)
 
+    def test_read_cif_symbol(self):
+        # the space group symbol of a CIF file is text, it must not be evaluated
+        struc = pyxtal()
+        struc.from_seed(seed=cif_path + "PVO.cif")
+        cif = struc.to_file()
+        symbol = f"'{struc.group.symbol}'"
+        assert symbol in cif
+        for new_symbol in [symbol, struc.group.symbol, "print('evaluated')"]:
+            with open("tmp-symbol.cif", "w") as f:
+                f.write(cif.replace(symbol, new_symbol))
+            struc1 = pyxtal()
+            struc1.from_seed(seed="tmp-symbol.cif", backend="pyxtal")
+            os.remove("tmp-symbol.cif")
+            assert sm.StructureMatcher().fit(struc.to_pymatgen(), struc1.to_pymatgen())
+
     def test_read_spglib(self):
         # test reading xtal from cif
         for name in ["FAU"]:

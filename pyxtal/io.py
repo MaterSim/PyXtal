@@ -232,8 +232,8 @@ def read_cif(filename):
             elif line.startswith("_symmetry_cell_setting"):
                 lat_type = line.split()[-1]
             elif line.startswith("_symmetry_space_group_name_H-M "):
-                symbol = line.split()[-1]
-                diag = eval(symbol) in ["Pn", "P21/n", "C2/n"]
+                symbol = line.split()[-1].strip("'\"")
+                diag = symbol in ["Pn", "P21/n", "C2/n"]
 
             elif line.find("_atom_site") >= 0:
                 s = i
