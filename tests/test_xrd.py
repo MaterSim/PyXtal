@@ -4,9 +4,10 @@ import os
 import unittest
 
 import numpy as np
+from ase import Atoms
 
 from pyxtal import pyxtal
-from pyxtal.XRD import ATOMIC_SCATTERING_PARAMS, Similarity, check_pxrd_match, mod_pseudo_voigt
+from pyxtal.XRD import ATOMIC_SCATTERING_PARAMS, Similarity, XRD, check_pxrd_match, mod_pseudo_voigt
 
 def resource_filename(package_name, resource_path):
     package_path = importlib.util.find_spec(package_name).submodule_search_locations[0]
@@ -15,6 +16,28 @@ def resource_filename(package_name, resource_path):
 cif_path = resource_filename("pyxtal", "database/cifs/")
 
 class TestPXRD(unittest.TestCase):
+    def test_skewed_cell_reflections(self):
+        atoms = Atoms("Si", scaled_positions=[[0, 0, 0]], cell=(4, 9, 6, 90, 90, 40), pbc=True)
+        wavelength = 1.5406
+        xrd = XRD(atoms, wavelength=wavelength, thetas=(10, 85))
+
+        hkls = np.indices((41, 41, 41)).reshape(3, -1).T - 20
+        cell = atoms.cell.array
+        metric = np.linalg.inv(cell @ cell.T)
+        q2 = np.einsum("ni,ij,nj->n", hkls, metric, hkls)
+        q_min, q_max = 2 * np.sin(np.radians([5, 42.5])) / wavelength
+        expected = hkls[(q2 >= q_min**2) & (q2 <= q_max**2)]
+        assert set(map(tuple, xrd.hkl_list)) == set(map(tuple, expected))
+
+    def test_reflection_at_180_degrees(self):
+        # the d-spacing of one reflection is half the wavelength minus a rounding error
+        atoms = Atoms("Si", scaled_positions=[[0, 0, 0]], cell=(4, 6, 9, 90, 40, 90), pbc=True)
+        xrd = XRD(atoms, wavelength=2.525469106461306)
+        assert np.all(np.isfinite(xrd.theta))
+        # exactly half the wavelength: the peak stays
+        xrd = XRD(Atoms("Si", cell=(4, 4, 4), pbc=True), wavelength=8.0)
+        assert np.allclose(xrd.theta2, 180)
+
     def test_scattering_params_tin_chlorine(self):
         # x-ray factors at sin(theta)/lambda = 0.4 from International Tables (1992)
         for symbol, z, expected in (("Sn", 50, 30.015), ("Cl", 17, 8.179)):
