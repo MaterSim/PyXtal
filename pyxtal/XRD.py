@@ -143,19 +143,8 @@ class XRD:
         d_max = self.wavelength / (np.sin(self.min2theta / 2) + eps) / 2
         d_min = self.wavelength / (np.sin(self.max2theta / 2) + eps) / 2
 
-        # This block is to find the shortest d_hkl
-        hkl_index = create_index()  # 2, 2, 2)
-        hkl_max = np.array([1, 1, 1])
-
-        for index in hkl_index:
-            d = np.linalg.norm(np.dot(index, rec_matrix))
-            multiple = int(np.ceil(1 / d / d_min))
-            index *= multiple
-            for i in range(len(hkl_max)):
-                if hkl_max[i] < index[i]:
-                    hkl_max[i] = index[i]
-
-        h1, k1, l1 = hkl_max
+        # Each index is a dot product of G with a direct cell vector, and |G| <= 1/d_min.
+        h1, k1, l1 = np.maximum(1, np.ceil(crystal.cell.lengths() / d_min).astype(int))
         h = np.arange(-h1, h1 + 1)
         k = np.arange(-k1, k1 + 1)
         l = np.arange(-l1, l1 + 1)
@@ -165,7 +154,8 @@ class XRD:
         hkl_list = hkl_list[np.where(hkl_list.any(axis=1))[0]]
         d_hkl = 1 / np.linalg.norm(np.dot(hkl_list, rec_matrix), axis=1)
 
-        shortlist = np.where((d_hkl >= d_min) & (d_hkl < d_max))[0]
+        # eps puts d_min slightly below wavelength/2 at 180 degrees, where sin(theta) would exceed 1
+        shortlist = np.where((d_hkl >= d_min) & (d_hkl >= self.wavelength / 2) & (d_hkl < d_max))[0]
         d_hkl = d_hkl[shortlist]
         hkl_list = hkl_list[shortlist]
         sintheta = self.wavelength / 2 / d_hkl
